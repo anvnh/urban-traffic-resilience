@@ -1,0 +1,12 @@
+{
+  "generated_at_utc": "2026-11-26T18:00:01.629124+00:00",
+  "dataset_id": "da_nang_central",
+  "experiment_id": "exp07-sage-l4-h64-lr003-s42",
+  "model_name": "graphsage",
+  "checkpoint_dir": "checkpoints/graphsage/exp07-sage-l4-h64-lr003-s42",
+  "inference_device": "cpu",
+  "node_count": 2869,
+  "learning_setting": "transductive_single_graph",
+  "training_seed": 42,
+  "operational_caveat": "Full-graph predictions include training, validation, and test nodes for downstream resilience simulation; held-out evaluation metrics must be read from test_mask only."
+}

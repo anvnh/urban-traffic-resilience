@@ -1,0 +1,37 @@
+{
+  "suite_name": "phase07_local_search",
+  "selected_at_utc": "2026-11-26T17:59:54.121146+00:00",
+  "selection_protocol": {
+    "primary_metric": "validation_spearman_rho",
+    "primary_mode": "max",
+    "tie_breaker_metric": "validation_rmse",
+    "tie_breaker_mode": "min",
+    "multiseed_values": [
+      42,
+      123,
+      2026
+    ],
+    "representative_seed_rule": "median_validation_seed",
+    "test_set_isolated_during_selection": true
+  },
+  "selected_gnn": {
+    "config_id": "exp07-sage-l4-h64-lr003",
+    "experiment_id": "exp07-sage-l4-h64-lr003-s42",
+    "model": "graphsage",
+    "representative_seed": 42,
+    "checkpoint_dir": "checkpoints/graphsage/exp07-sage-l4-h64-lr003-s42",
+    "parameter_count": 19137,
+    "val_spearman_rho_mean": 0.6522038179498468,
+    "val_spearman_rho_std": 0.014862062818559969,
+    "val_rmse_mean": 0.015554273174767791,
+    "val_rmse_std": 0.0003862015892277678
+  },
+  "best_overall_by_validation": {
+    "config_id": "baseline-random_forest",
+    "model": "random_forest",
+    "is_gnn": false,
+    "val_spearman_rho_mean": 0.7198763906116521,
+    "val_rmse_mean": 0.016653574670737147
+  },
+  "phase06_historical_note": "Phase 06 reference experiment 'experiment-001' is preserved untouched. Because its test metrics were reported during Phase 06, Phase 07 ranked all candidates strictly on validation metrics before performing one final test evaluation."
+}

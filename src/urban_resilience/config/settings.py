@@ -20,8 +20,11 @@ VALID_GRAPH_FORMATS = frozenset({"graphml"})
 VALID_PARALLEL_EDGE_RULES = frozenset({"min_length", "max_length", "first"})
 VALID_COMMUNITY_ALGORITHMS = frozenset({"louvain"})
 VALID_SCALERS = frozenset({"standard", "minmax", "none"})
-VALID_PYTORCH_MODELS = frozenset({"gcn", "mlp"})
+VALID_PYTORCH_MODELS = frozenset({"gcn", "graphsage", "gat", "residual_gcn", "mlp"})
+VALID_SAGE_AGGRS = frozenset({"mean", "max", "add"})
 VALID_DEVICES = frozenset({"auto", "cpu", "cuda"})
+VALID_SELECTION_METRICS = frozenset({"spearman_rho", "rmse", "mae", "r2", "precision_at_20"})
+VALID_SELECTION_MODES = frozenset({"max", "min"})
 VALID_RANK_METRICS = frozenset(
     {
         "degree_centrality",
@@ -230,6 +233,8 @@ class TrainingConfig:
     hidden_channels: int = 64
     num_layers: int = 2
     dropout: float = 0.2
+    gat_heads: int = 4
+    sage_aggr: str = "mean"
     learning_rate: float = 0.001
     weight_decay: float = 0.0
     max_epochs: int = 200
@@ -240,6 +245,43 @@ class TrainingConfig:
     random_forest: RandomForestBaselineSettings = field(
         default_factory=RandomForestBaselineSettings
     )
+
+
+@dataclass(frozen=True)
+class ExperimentCandidateConfig:
+    """Configuration for a single bounded local GNN or MLP candidate run."""
+
+    experiment_id: str
+    model: str
+    hidden_channels: int
+    num_layers: int
+    dropout: float
+    learning_rate: float
+    weight_decay: float
+    max_epochs: int
+    early_stopping_patience: int
+    gat_heads: int = 4
+    sage_aggr: str = "mean"
+    stage: str = "comparison"
+    notes: str = ""
+
+
+@dataclass(frozen=True)
+class ExperimentSuiteConfig:
+    """Validated bounded local experimentation and multi-seed selection configuration."""
+
+    suite_name: str
+    device: str
+    primary_metric: str
+    primary_mode: str
+    tie_breaker_metric: str
+    tie_breaker_mode: str
+    top_n_for_multiseed: int
+    multiseed_values: tuple[int, ...]
+    baseline_models: tuple[str, ...]
+    top_k_values: tuple[int, ...]
+    random_forest: RandomForestBaselineSettings
+    candidates: tuple[ExperimentCandidateConfig, ...]
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -796,6 +838,22 @@ def load_training_config(
         max_depth=_require_optional_positive_int(rf_raw, "max_depth", "training.random_forest"),
     )
 
+    gat_heads = (
+        _require_positive_int(training_raw, "gat_heads", "training")
+        if "gat_heads" in training_raw
+        else 4
+    )
+    sage_aggr = (
+        _require_non_empty_str(training_raw, "sage_aggr", "training").lower()
+        if "sage_aggr" in training_raw
+        else "mean"
+    )
+    if sage_aggr not in VALID_SAGE_AGGRS:
+        valid_aggrs = ", ".join(sorted(VALID_SAGE_AGGRS))
+        raise ConfigurationError(
+            f"'training.sage_aggr' must be one of ({valid_aggrs}), got '{sage_aggr}'."
+        )
+
     logger.debug("Loaded training configuration from '%s'.", resolved_config_path)
     return TrainingConfig(
         experiment_name=_require_non_empty_str(training_raw, "experiment_name", "training"),
@@ -803,6 +861,8 @@ def load_training_config(
         hidden_channels=_require_positive_int(training_raw, "hidden_channels", "training"),
         num_layers=num_layers,
         dropout=dropout,
+        gat_heads=gat_heads,
+        sage_aggr=sage_aggr,
         learning_rate=_require_positive_float(training_raw, "learning_rate", "training"),
         weight_decay=_require_non_negative_float(training_raw, "weight_decay", "training"),
         max_epochs=_require_positive_int(training_raw, "max_epochs", "training"),
@@ -813,4 +873,124 @@ def load_training_config(
         run_baselines=_require_bool(training_raw, "run_baselines", "training"),
         top_k_values=_require_positive_int_list(training_raw, "top_k_values", "training"),
         random_forest=rf_settings,
+    )
+
+
+def load_experiment_suite_config(
+    config_path: Path | None = None,
+    project_root: Path | None = None,
+) -> ExperimentSuiteConfig:
+    """Load and validate bounded local experiment suite configuration."""
+    root = project_root.resolve() if project_root is not None else find_project_root()
+    resolved_path = config_path or (root / "configs" / "experiments" / "local_search.yaml")
+    raw = load_yaml(resolved_path)
+
+    suite_raw = _require_section(raw, "experiment_suite", resolved_path)
+    selection_raw = _require_section(suite_raw, "selection", resolved_path)
+    multiseed_raw = _require_section(suite_raw, "multiseed", resolved_path)
+    rf_raw = _require_section(suite_raw, "random_forest", resolved_path)
+
+    device = _require_non_empty_str(suite_raw, "device", "experiment_suite").lower()
+    if device not in VALID_DEVICES:
+        raise ConfigurationError(f"'experiment_suite.device' invalid: '{device}'.")
+
+    primary_metric = _require_non_empty_str(
+        selection_raw, "primary_metric", "experiment_suite.selection"
+    )
+    primary_mode = _require_non_empty_str(
+        selection_raw, "primary_mode", "experiment_suite.selection"
+    ).lower()
+    tie_metric = _require_non_empty_str(
+        selection_raw, "tie_breaker_metric", "experiment_suite.selection"
+    )
+    tie_mode = _require_non_empty_str(
+        selection_raw, "tie_breaker_mode", "experiment_suite.selection"
+    ).lower()
+
+    if primary_metric not in VALID_SELECTION_METRICS or tie_metric not in VALID_SELECTION_METRICS:
+        raise ConfigurationError(f"Selection metrics must be in {sorted(VALID_SELECTION_METRICS)}.")
+    if primary_mode not in VALID_SELECTION_MODES or tie_mode not in VALID_SELECTION_MODES:
+        raise ConfigurationError("Selection modes must be 'max' or 'min'.")
+
+    candidates_raw = suite_raw.get("candidates")
+    if not isinstance(candidates_raw, list) or not candidates_raw:
+        raise ConfigurationError("'experiment_suite.candidates' must be a non-empty list.")
+
+    seen_ids: set[str] = set()
+    candidates: list[ExperimentCandidateConfig] = []
+    for idx, item in enumerate(candidates_raw):
+        if not isinstance(item, Mapping):
+            raise ConfigurationError(f"'experiment_suite.candidates[{idx}]' must be a mapping.")
+        section = f"experiment_suite.candidates[{idx}]"
+        exp_id = _require_non_empty_str(item, "experiment_id", section)
+        if exp_id in seen_ids:
+            raise ConfigurationError(f"Duplicate candidate experiment_id: '{exp_id}'.")
+        seen_ids.add(exp_id)
+
+        model = _require_non_empty_str(item, "model", section).lower()
+        if model not in VALID_PYTORCH_MODELS:
+            raise ConfigurationError(
+                f"'{section}.model' must be one of {sorted(VALID_PYTORCH_MODELS)}, got '{model}'."
+            )
+        num_layers = _require_positive_int(item, "num_layers", section)
+        if num_layers < 2:
+            raise ConfigurationError(f"'{section}.num_layers' must be at least 2.")
+        dropout = _require_non_negative_float(item, "dropout", section)
+        if dropout >= 1.0:
+            raise ConfigurationError(f"'{section}.dropout' must be in [0.0, 1.0).")
+        gat_heads = _require_positive_int(item, "gat_heads", section) if "gat_heads" in item else 4
+        sage_aggr = (
+            _require_non_empty_str(item, "sage_aggr", section).lower()
+            if "sage_aggr" in item
+            else "mean"
+        )
+        if sage_aggr not in VALID_SAGE_AGGRS:
+            raise ConfigurationError(f"'{section}.sage_aggr' invalid: '{sage_aggr}'.")
+
+        candidates.append(
+            ExperimentCandidateConfig(
+                experiment_id=exp_id,
+                model=model,
+                hidden_channels=_require_positive_int(item, "hidden_channels", section),
+                num_layers=num_layers,
+                dropout=dropout,
+                learning_rate=_require_positive_float(item, "learning_rate", section),
+                weight_decay=_require_non_negative_float(item, "weight_decay", section),
+                max_epochs=_require_positive_int(item, "max_epochs", section),
+                early_stopping_patience=_require_positive_int(
+                    item, "early_stopping_patience", section
+                ),
+                gat_heads=gat_heads,
+                sage_aggr=sage_aggr,
+                stage=str(item.get("stage", "comparison")),
+                notes=str(item.get("notes", "")),
+            )
+        )
+
+    seeds = _require_positive_int_list(multiseed_raw, "seeds", "experiment_suite.multiseed")
+    top_n_multiseed = _require_positive_int(
+        multiseed_raw, "top_n_candidates", "experiment_suite.multiseed"
+    )
+    baselines = _require_non_empty_str_list(suite_raw, "baseline_models", "experiment_suite")
+
+    return ExperimentSuiteConfig(
+        suite_name=_require_non_empty_str(suite_raw, "name", "experiment_suite"),
+        device=device,
+        primary_metric=primary_metric,
+        primary_mode=primary_mode,
+        tie_breaker_metric=tie_metric,
+        tie_breaker_mode=tie_mode,
+        top_n_for_multiseed=top_n_multiseed,
+        multiseed_values=seeds,
+        baseline_models=baselines,
+        top_k_values=_require_positive_int_list(suite_raw, "top_k_values", "experiment_suite"),
+        random_forest=RandomForestBaselineSettings(
+            n_estimators=_require_positive_int(
+                rf_raw, "n_estimators", "experiment_suite.random_forest"
+            ),
+            max_depth=_require_optional_positive_int(
+                rf_raw, "max_depth", "experiment_suite.random_forest"
+            ),
+        ),
+        candidates=tuple(candidates),
     )

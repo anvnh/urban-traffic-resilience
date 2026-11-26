@@ -1,0 +1,42 @@
+{
+  "experiment_id": "exp07-gat-l3-h32-heads4-lr003-s42",
+  "config_id": "exp07-gat-l3-h32-heads4-lr003",
+  "model": "gat",
+  "seed": 42,
+  "train": {
+    "mae": 0.011229426732657873,
+    "mse": 0.0004259935702183824,
+    "rmse": 0.020639611677993906,
+    "r2": 0.2829417762544949,
+    "sample_count": 2008,
+    "spearman_rho": 0.5100556722099638,
+    "spearman_pvalue": 1.9480592516556176e-133,
+    "pearson_r": 0.5356635949497555,
+    "pearson_pvalue": 1.6199533514693384e-149,
+    "important_node_definition": "Top-k nodes ranked by descending reference normalized betweenness centrality within the evaluated split.",
+    "top_10_overlap_count": 3,
+    "precision_at_10": 0.3,
+    "top_20_overlap_count": 11,
+    "precision_at_20": 0.55,
+    "top_50_overlap_count": 19,
+    "precision_at_50": 0.38
+  },
+  "validation": {
+    "mae": 0.010672735222207722,
+    "mse": 0.0003514087104842469,
+    "rmse": 0.018745898497651344,
+    "r2": 0.25212267532919974,
+    "sample_count": 430,
+    "spearman_rho": 0.5476350649931447,
+    "spearman_pvalue": 5.115055311934287e-35,
+    "pearson_r": 0.5057360740308582,
+    "pearson_pvalue": 2.6583510376447423e-29,
+    "important_node_definition": "Top-k nodes ranked by descending reference normalized betweenness centrality within the evaluated split.",
+    "top_10_overlap_count": 4,
+    "precision_at_10": 0.4,
+    "top_20_overlap_count": 7,
+    "precision_at_20": 0.35,
+    "top_50_overlap_count": 22,
+    "precision_at_50": 0.44
+  }
+}

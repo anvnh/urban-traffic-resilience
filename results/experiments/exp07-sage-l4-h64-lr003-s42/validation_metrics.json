@@ -1,0 +1,42 @@
+{
+  "experiment_id": "exp07-sage-l4-h64-lr003-s42",
+  "config_id": "exp07-sage-l4-h64-lr003",
+  "model": "graphsage",
+  "seed": 42,
+  "train": {
+    "mae": 0.006741006127201835,
+    "mse": 0.0001951397324113796,
+    "rmse": 0.013969242370700696,
+    "r2": 0.6715289626710921,
+    "sample_count": 2008,
+    "spearman_rho": 0.7405490168846117,
+    "spearman_pvalue": 0.0,
+    "pearson_r": 0.8358633049734742,
+    "pearson_pvalue": 0.0,
+    "important_node_definition": "Top-k nodes ranked by descending reference normalized betweenness centrality within the evaluated split.",
+    "top_10_overlap_count": 5,
+    "precision_at_10": 0.5,
+    "top_20_overlap_count": 14,
+    "precision_at_20": 0.7,
+    "top_50_overlap_count": 34,
+    "precision_at_50": 0.68
+  },
+  "validation": {
+    "mae": 0.00760737296463112,
+    "mse": 0.0002443737830184532,
+    "rmse": 0.01563245927608491,
+    "r2": 0.47991724276932424,
+    "sample_count": 430,
+    "spearman_rho": 0.6534943222912749,
+    "spearman_pvalue": 1.0129162458919242e-53,
+    "pearson_r": 0.697614028909325,
+    "pearson_pvalue": 5.8481368908978827e-64,
+    "important_node_definition": "Top-k nodes ranked by descending reference normalized betweenness centrality within the evaluated split.",
+    "top_10_overlap_count": 5,
+    "precision_at_10": 0.5,
+    "top_20_overlap_count": 9,
+    "precision_at_20": 0.45,
+    "top_50_overlap_count": 29,
+    "precision_at_50": 0.58
+  }
+}

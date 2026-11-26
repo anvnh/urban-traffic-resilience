@@ -13,6 +13,8 @@ from urban_resilience.config.settings import (
     DatasetConfig,
     DatasetOutputSettings,
     DatasetSplitSettings,
+    ExperimentCandidateConfig,
+    ExperimentSuiteConfig,
     LoggingSettings,
     PathSettings,
     PreprocessingSettings,
@@ -24,6 +26,7 @@ from urban_resilience.config.settings import (
     load_app_config,
     load_data_config,
     load_dataset_config,
+    load_experiment_suite_config,
     load_training_config,
     load_yaml,
 )
@@ -41,6 +44,8 @@ __all__ = [
     "DatasetConfig",
     "DatasetOutputSettings",
     "DatasetSplitSettings",
+    "ExperimentCandidateConfig",
+    "ExperimentSuiteConfig",
     "LoggingSettings",
     "PathSettings",
     "PreprocessingSettings",
@@ -52,6 +57,7 @@ __all__ = [
     "load_app_config",
     "load_data_config",
     "load_dataset_config",
+    "load_experiment_suite_config",
     "load_training_config",
     "load_yaml",
 ]

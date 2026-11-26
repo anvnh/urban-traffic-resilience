@@ -1,0 +1,173 @@
+experiment_suite:
+  name: phase07_local_search
+  device: cpu
+
+  selection:
+    primary_metric: spearman_rho
+    primary_mode: max
+    tie_breaker_metric: rmse
+    tie_breaker_mode: min
+
+  multiseed:
+    top_n_candidates: 4
+    seeds:
+      - 42
+      - 123
+      - 2026
+
+  baseline_models:
+    - mean
+    - linear_regression
+    - random_forest
+
+  top_k_values:
+    - 10
+    - 20
+    - 50
+
+  random_forest:
+    n_estimators: 200
+    max_depth: 12
+
+  candidates:
+    # Stage 1: Convergence & learning rate exploration on reference 2-layer GCN
+    - experiment_id: exp07-gcn-l2-lr001-e500
+      stage: convergence
+      model: gcn
+      hidden_channels: 64
+      num_layers: 2
+      dropout: 0.2
+      learning_rate: 0.001
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "Longer training horizon for Phase 06 reference GCN"
+
+    - experiment_id: exp07-gcn-l2-lr003-e500
+      stage: convergence
+      model: gcn
+      hidden_channels: 64
+      num_layers: 2
+      dropout: 0.2
+      learning_rate: 0.003
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "Higher learning rate on reference 2-layer GCN"
+
+    - experiment_id: exp07-gcn-l2-lr01-e500
+      stage: convergence
+      model: gcn
+      hidden_channels: 64
+      num_layers: 2
+      dropout: 0.2
+      learning_rate: 0.01
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "Aggressive learning rate check on 2-layer GCN"
+
+    # Stage 2: GraphSAGE (mean aggregation preserving central node features)
+    - experiment_id: exp07-sage-l2-h64-lr003
+      stage: architecture
+      model: graphsage
+      hidden_channels: 64
+      num_layers: 2
+      dropout: 0.2
+      sage_aggr: mean
+      learning_rate: 0.003
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "2-layer GraphSAGE matching GCN width"
+
+    - experiment_id: exp07-sage-l3-h64-lr003
+      stage: architecture
+      model: graphsage
+      hidden_channels: 64
+      num_layers: 3
+      dropout: 0.2
+      sage_aggr: mean
+      learning_rate: 0.003
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "3-layer GraphSAGE expanding receptive field to 3 hops"
+
+    - experiment_id: exp07-sage-l4-h64-lr003
+      stage: architecture
+      model: graphsage
+      hidden_channels: 64
+      num_layers: 4
+      dropout: 0.2
+      sage_aggr: mean
+      learning_rate: 0.003
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "4-layer GraphSAGE for multi-block street topology"
+
+    # Stage 3: Graph Attention Network (GAT)
+    - experiment_id: exp07-gat-l2-h32-heads4-lr003
+      stage: architecture
+      model: gat
+      hidden_channels: 32
+      num_layers: 2
+      dropout: 0.2
+      gat_heads: 4
+      learning_rate: 0.003
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "2-layer GAT with 4 attention heads (128 concatenated hidden dims)"
+
+    - experiment_id: exp07-gat-l3-h32-heads4-lr003
+      stage: architecture
+      model: gat
+      hidden_channels: 32
+      num_layers: 3
+      dropout: 0.2
+      gat_heads: 4
+      learning_rate: 0.003
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "3-layer GAT with 4 attention heads"
+
+    # Stage 4: Residual GCN (deeper skip-connected variant)
+    - experiment_id: exp07-resgcn-l3-h64-lr003
+      stage: architecture
+      model: residual_gcn
+      hidden_channels: 64
+      num_layers: 3
+      dropout: 0.2
+      learning_rate: 0.003
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "3-layer Residual GCN with LayerNorm and input projection"
+
+    - experiment_id: exp07-resgcn-l4-h64-lr003
+      stage: architecture
+      model: residual_gcn
+      hidden_channels: 64
+      num_layers: 4
+      dropout: 0.2
+      learning_rate: 0.003
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "4-layer Residual GCN with LayerNorm and input projection"
+
+    # Non-message-passing neural baseline under identical optimization budget
+    - experiment_id: exp07-mlp-l2-h64-lr003
+      stage: baseline
+      model: mlp
+      hidden_channels: 64
+      num_layers: 2
+      dropout: 0.2
+      learning_rate: 0.003
+      weight_decay: 0.0001
+      max_epochs: 500
+      early_stopping_patience: 50
+      notes: "2-layer MLP under matched Phase 07 optimizer budget"

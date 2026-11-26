@@ -1,0 +1,18 @@
+experiment_id: exp07-sage-l4-h64-lr003-s2026
+config_id: exp07-sage-l4-h64-lr003
+stage: architecture
+seed: 2026
+notes: 4-layer GraphSAGE for multi-block street topology
+model_config:
+  model: graphsage
+  in_channels: 19
+  hidden_channels: 64
+  num_layers: 4
+  dropout: 0.2
+  learning_rate: 0.003
+  weight_decay: 0.0001
+  max_epochs: 500
+  early_stopping_patience: 50
+  optimizer: Adam
+  loss_function: MSELoss
+  sage_aggr: mean

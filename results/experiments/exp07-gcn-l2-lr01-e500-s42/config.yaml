@@ -1,0 +1,17 @@
+experiment_id: exp07-gcn-l2-lr01-e500-s42
+config_id: exp07-gcn-l2-lr01-e500
+stage: convergence
+seed: 42
+notes: Aggressive learning rate check on 2-layer GCN
+model_config:
+  model: gcn
+  in_channels: 19
+  hidden_channels: 64
+  num_layers: 2
+  dropout: 0.2
+  learning_rate: 0.01
+  weight_decay: 0.0001
+  max_epochs: 500
+  early_stopping_patience: 50
+  optimizer: Adam
+  loss_function: MSELoss

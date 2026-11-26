@@ -1,0 +1,17 @@
+experiment_id: exp07-mlp-l2-h64-lr003-s123
+config_id: exp07-mlp-l2-h64-lr003
+stage: baseline
+seed: 123
+notes: 2-layer MLP under matched Phase 07 optimizer budget
+model_config:
+  model: mlp
+  in_channels: 19
+  hidden_channels: 64
+  num_layers: 2
+  dropout: 0.2
+  learning_rate: 0.003
+  weight_decay: 0.0001
+  max_epochs: 500
+  early_stopping_patience: 50
+  optimizer: Adam
+  loss_function: MSELoss

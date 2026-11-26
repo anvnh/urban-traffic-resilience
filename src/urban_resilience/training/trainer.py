@@ -33,6 +33,7 @@ from urban_resilience.features import DatasetEngineeringError, load_pyg_dataset
 from urban_resilience.models import (
     ModelConfigurationError,
     build_torch_model,
+    count_trainable_parameters,
     fit_predict_tabular_baselines,
 )
 from urban_resilience.utils.paths import ensure_directory
@@ -141,14 +142,20 @@ def train_pytorch_regressor(
                 f"Model output shape {tuple(out.shape)} mismatches target shape {tuple(y.shape)}."
             )
         train_loss = criterion(out[train_mask], y[train_mask])
+        if not torch.isfinite(train_loss):
+            raise TrainingError(f"Non-finite training loss encountered at epoch {epoch}.")
         train_loss.backward()
         optimizer.step()
 
         model.eval()
         with torch.no_grad():
             eval_out = model(x, edge_index)
-            val_loss_val = float(criterion(eval_out[val_mask], y[val_mask]).item())
-            train_loss_eval = float(criterion(eval_out[train_mask], y[train_mask]).item())
+            val_loss_tensor = criterion(eval_out[val_mask], y[val_mask])
+            train_loss_tensor = criterion(eval_out[train_mask], y[train_mask])
+            if not (torch.isfinite(val_loss_tensor) and torch.isfinite(train_loss_tensor)):
+                raise TrainingError(f"Non-finite evaluation loss encountered at epoch {epoch}.")
+            val_loss_val = float(val_loss_tensor.item())
+            train_loss_eval = float(train_loss_tensor.item())
 
         history_rows.append(
             {
@@ -275,6 +282,8 @@ def load_trained_model(
             hidden_channels=int(model_config["hidden_channels"]),
             num_layers=int(model_config["num_layers"]),
             dropout=float(model_config["dropout"]),
+            gat_heads=int(model_config.get("gat_heads", 4)),
+            sage_aggr=str(model_config.get("sage_aggr", "mean")),
         )
     except (KeyError, ValueError, TypeError, ModelConfigurationError) as exc:
         raise TrainingError(f"Invalid model_config.yaml in '{checkpoint_dir}': {exc}") from exc
@@ -291,7 +300,7 @@ def load_trained_model(
     return model, model_config, feature_metadata, training_metadata
 
 
-def _load_dataset_and_metadata(
+def load_dataset_and_metadata(
     app_config: AppConfig,
     dataset_config: DatasetConfig,
     *,
@@ -326,7 +335,9 @@ def _load_dataset_and_metadata(
 def _build_training_metadata(
     *,
     app_config: AppConfig,
+    seed: int,
     model_config: dict[str, Any],
+    parameter_count: int,
     feature_metadata: dict[str, Any],
     device: torch.device,
     best_epoch: int,
@@ -336,11 +347,12 @@ def _build_training_metadata(
 ) -> dict[str, Any]:
     return {
         "timestamp_utc": datetime.now(UTC).isoformat(),
-        "random_seed": app_config.project.random_seed,
+        "random_seed": seed,
         "dataset_identifier": feature_metadata.get("study_area", "unknown"),
         "target_column": feature_metadata.get("target_column"),
         "dataset_split": feature_metadata.get("split"),
         "learning_setting": feature_metadata.get("learning_setting"),
+        "parameter_count": parameter_count,
         "model_config": model_config,
         "training_device": str(device),
         "training_duration_seconds": round(duration_seconds, 4),
@@ -358,50 +370,72 @@ def _build_training_metadata(
     }
 
 
-def _train_and_persist_torch_model(
+def train_and_persist_torch_checkpoint(
+    *,
     model_name: str,
+    experiment_id: str,
     data: Data,
     feature_metadata: dict[str, Any],
     app_config: AppConfig,
-    training_config: TrainingConfig,
+    hidden_channels: int,
+    num_layers: int,
+    dropout: float,
+    learning_rate: float,
+    weight_decay: float,
+    max_epochs: int,
+    early_stopping_patience: int,
     device: torch.device,
-) -> tuple[np.ndarray, pd.DataFrame, dict[str, Any], Path]:
-    set_global_seed(app_config.project.random_seed)
+    seed: int,
+    gat_heads: int = 4,
+    sage_aggr: str = "mean",
+) -> tuple[np.ndarray, pd.DataFrame, dict[str, Any], dict[str, Any], Path]:
+    """Train a PyTorch model, persist its best validation checkpoint, and return predictions."""
+    set_global_seed(seed)
     in_channels = int(data.x.shape[1])
     model = build_torch_model(
         model_name=model_name,
         in_channels=in_channels,
-        hidden_channels=training_config.hidden_channels,
-        num_layers=training_config.num_layers,
-        dropout=training_config.dropout,
+        hidden_channels=hidden_channels,
+        num_layers=num_layers,
+        dropout=dropout,
+        gat_heads=gat_heads,
+        sage_aggr=sage_aggr,
     )
+    parameter_count = count_trainable_parameters(model)
     trained_model, history_df, best_epoch, best_val_loss, duration_sec = train_pytorch_regressor(
         model,
         data,
-        learning_rate=training_config.learning_rate,
-        weight_decay=training_config.weight_decay,
-        max_epochs=training_config.max_epochs,
-        patience=training_config.early_stopping_patience,
-        seed=app_config.project.random_seed,
+        learning_rate=learning_rate,
+        weight_decay=weight_decay,
+        max_epochs=max_epochs,
+        patience=early_stopping_patience,
+        seed=seed,
         device=device,
     )
 
-    model_config = {
+    model_config: dict[str, Any] = {
         "model": model_name,
         "in_channels": in_channels,
-        "hidden_channels": training_config.hidden_channels,
-        "num_layers": training_config.num_layers,
-        "dropout": training_config.dropout,
-        "learning_rate": training_config.learning_rate,
-        "weight_decay": training_config.weight_decay,
-        "max_epochs": training_config.max_epochs,
-        "early_stopping_patience": training_config.early_stopping_patience,
+        "hidden_channels": hidden_channels,
+        "num_layers": num_layers,
+        "dropout": dropout,
+        "learning_rate": learning_rate,
+        "weight_decay": weight_decay,
+        "max_epochs": max_epochs,
+        "early_stopping_patience": early_stopping_patience,
         "optimizer": "Adam",
         "loss_function": "MSELoss",
     }
+    if model_name == "gat":
+        model_config["gat_heads"] = gat_heads
+    if model_name == "graphsage":
+        model_config["sage_aggr"] = sage_aggr
+
     training_metadata = _build_training_metadata(
         app_config=app_config,
+        seed=seed,
         model_config=model_config,
+        parameter_count=parameter_count,
         feature_metadata=feature_metadata,
         device=device,
         best_epoch=best_epoch,
@@ -410,7 +444,7 @@ def _train_and_persist_torch_model(
         duration_seconds=duration_sec,
     )
 
-    checkpoint_dir = app_config.paths.checkpoints_dir / model_name / training_config.experiment_name
+    checkpoint_dir = app_config.paths.checkpoints_dir / model_name / experiment_id
     _save_checkpoint_bundle(
         checkpoint_dir,
         model=trained_model,
@@ -419,13 +453,41 @@ def _train_and_persist_torch_model(
         training_metadata=training_metadata,
     )
 
-    # Verify reload compatibility cleanly and generate predictions from the persisted checkpoint
     reloaded_model, _, _, _ = load_trained_model(
         checkpoint_dir,
         expected_feature_metadata=feature_metadata,
         device=str(device),
     )
     preds = predict_with_model(reloaded_model, data, device)
+    return preds, history_df, model_config, training_metadata, checkpoint_dir
+
+
+def _train_and_persist_torch_model(
+    model_name: str,
+    data: Data,
+    feature_metadata: dict[str, Any],
+    app_config: AppConfig,
+    training_config: TrainingConfig,
+    device: torch.device,
+) -> tuple[np.ndarray, pd.DataFrame, dict[str, Any], Path]:
+    preds, history_df, _, training_metadata, checkpoint_dir = train_and_persist_torch_checkpoint(
+        model_name=model_name,
+        experiment_id=training_config.experiment_name,
+        data=data,
+        feature_metadata=feature_metadata,
+        app_config=app_config,
+        hidden_channels=training_config.hidden_channels,
+        num_layers=training_config.num_layers,
+        dropout=training_config.dropout,
+        learning_rate=training_config.learning_rate,
+        weight_decay=training_config.weight_decay,
+        max_epochs=training_config.max_epochs,
+        early_stopping_patience=training_config.early_stopping_patience,
+        device=device,
+        seed=app_config.project.random_seed,
+        gat_heads=training_config.gat_heads,
+        sage_aggr=training_config.sage_aggr,
+    )
     return preds, history_df, training_metadata, checkpoint_dir
 
 
@@ -439,7 +501,7 @@ def run_training_experiment(
 ) -> TrainingExperimentResult:
     """Execute full model training, baseline comparisons, checkpointing, and artifact export."""
     device = select_device(training_config.device)
-    data, feature_metadata = _load_dataset_and_metadata(
+    data, feature_metadata = load_dataset_and_metadata(
         app_config,
         dataset_config,
         dataset_path=dataset_path,
@@ -605,7 +667,7 @@ def evaluate_saved_checkpoint(
     resolved_ckpt = checkpoint_dir or (
         app_config.paths.checkpoints_dir / training_config.model / training_config.experiment_name
     )
-    data, feature_metadata = _load_dataset_and_metadata(
+    data, feature_metadata = load_dataset_and_metadata(
         app_config,
         dataset_config,
         dataset_path=dataset_path,

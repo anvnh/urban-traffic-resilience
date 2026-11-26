@@ -1,0 +1,18 @@
+experiment_id: exp07-gat-l3-h32-heads4-lr003-s42
+config_id: exp07-gat-l3-h32-heads4-lr003
+stage: architecture
+seed: 42
+notes: 3-layer GAT with 4 attention heads
+model_config:
+  model: gat
+  in_channels: 19
+  hidden_channels: 32
+  num_layers: 3
+  dropout: 0.2
+  learning_rate: 0.003
+  weight_decay: 0.0001
+  max_epochs: 500
+  early_stopping_patience: 50
+  optimizer: Adam
+  loss_function: MSELoss
+  gat_heads: 4

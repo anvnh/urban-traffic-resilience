@@ -1,0 +1,43 @@
+{
+  "timestamp_utc": "2026-11-26T17:59:31.807143+00:00",
+  "random_seed": 2026,
+  "dataset_identifier": "da_nang_central",
+  "target_column": "betweenness_centrality",
+  "dataset_split": {
+    "train_ratio_config": 0.7,
+    "validation_ratio_config": 0.15,
+    "test_ratio_config": 0.15,
+    "train_count": 2008,
+    "validation_count": 430,
+    "test_count": 431
+  },
+  "learning_setting": "transductive_single_graph",
+  "parameter_count": 10881,
+  "model_config": {
+    "model": "graphsage",
+    "in_channels": 19,
+    "hidden_channels": 64,
+    "num_layers": 3,
+    "dropout": 0.2,
+    "learning_rate": 0.003,
+    "weight_decay": 0.0001,
+    "max_epochs": 500,
+    "early_stopping_patience": 50,
+    "optimizer": "Adam",
+    "loss_function": "MSELoss",
+    "sage_aggr": "mean"
+  },
+  "training_device": "cpu",
+  "training_duration_seconds": 4.7458,
+  "best_epoch": 481,
+  "best_val_loss_mse": 0.00028230799944140017,
+  "epochs_trained": 500,
+  "git_commit": "570a7df",
+  "dependency_versions": {
+    "python": "3.11.18",
+    "torch": "2.15.0+cpu",
+    "torch_geometric": "2.8.1",
+    "numpy": "2.4.6",
+    "scikit_learn": "1.9.1"
+  }
+}
