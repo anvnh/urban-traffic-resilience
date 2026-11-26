@@ -17,11 +17,14 @@ from urban_resilience.config.settings import (
     PathSettings,
     PreprocessingSettings,
     ProjectSettings,
+    RandomForestBaselineSettings,
     StudyAreaSettings,
+    TrainingConfig,
     load_analysis_config,
     load_app_config,
     load_data_config,
     load_dataset_config,
+    load_training_config,
     load_yaml,
 )
 
@@ -42,10 +45,13 @@ __all__ = [
     "PathSettings",
     "PreprocessingSettings",
     "ProjectSettings",
+    "RandomForestBaselineSettings",
     "StudyAreaSettings",
+    "TrainingConfig",
     "load_analysis_config",
     "load_app_config",
     "load_data_config",
     "load_dataset_config",
+    "load_training_config",
     "load_yaml",
 ]

@@ -13,6 +13,7 @@ dataset:
     metadata_filename: feature_metadata.json
 
 training:
+  experiment_name: experiment-001
   model: gcn
   hidden_channels: 64
   num_layers: 2
@@ -21,3 +22,12 @@ training:
   weight_decay: 0.0
   max_epochs: 200
   early_stopping_patience: 30
+  device: auto
+  run_baselines: true
+  top_k_values:
+    - 10
+    - 20
+    - 50
+  random_forest:
+    n_estimators: 200
+    max_depth: 12

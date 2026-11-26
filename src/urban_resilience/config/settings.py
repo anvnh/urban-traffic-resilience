@@ -20,6 +20,8 @@ VALID_GRAPH_FORMATS = frozenset({"graphml"})
 VALID_PARALLEL_EDGE_RULES = frozenset({"min_length", "max_length", "first"})
 VALID_COMMUNITY_ALGORITHMS = frozenset({"louvain"})
 VALID_SCALERS = frozenset({"standard", "minmax", "none"})
+VALID_PYTORCH_MODELS = frozenset({"gcn", "mlp"})
+VALID_DEVICES = frozenset({"auto", "cpu", "cuda"})
 VALID_RANK_METRICS = frozenset(
     {
         "degree_centrality",
@@ -209,6 +211,35 @@ class DatasetConfig:
     scaler: str = "standard"
     split: DatasetSplitSettings = field(default_factory=DatasetSplitSettings)
     outputs: DatasetOutputSettings = field(default_factory=DatasetOutputSettings)
+
+
+@dataclass(frozen=True)
+class RandomForestBaselineSettings:
+    """Hyperparameters for the Random Forest baseline regressor."""
+
+    n_estimators: int = 200
+    max_depth: int | None = 12
+
+
+@dataclass(frozen=True)
+class TrainingConfig:
+    """Validated model training and evaluation configuration."""
+
+    experiment_name: str = "experiment-001"
+    model: str = "gcn"
+    hidden_channels: int = 64
+    num_layers: int = 2
+    dropout: float = 0.2
+    learning_rate: float = 0.001
+    weight_decay: float = 0.0
+    max_epochs: int = 200
+    early_stopping_patience: int = 30
+    device: str = "auto"
+    run_baselines: bool = True
+    top_k_values: tuple[int, ...] = (10, 20, 50)
+    random_forest: RandomForestBaselineSettings = field(
+        default_factory=RandomForestBaselineSettings
+    )
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -683,4 +714,103 @@ def load_dataset_config(
             test=test_ratio,
         ),
         outputs=outputs,
+    )
+
+
+def _require_non_negative_float(mapping: Mapping[str, Any], key: str, section: str) -> float:
+    value = mapping.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or float(value) < 0.0:
+        raise ConfigurationError(f"'{section}.{key}' must be a non-negative number.")
+    return float(value)
+
+
+def _require_positive_int_list(
+    mapping: Mapping[str, Any], key: str, section: str
+) -> tuple[int, ...]:
+    value = mapping.get(key)
+    if not isinstance(value, list) or not value:
+        raise ConfigurationError(f"'{section}.{key}' must be a non-empty list of integers.")
+
+    result: list[int] = []
+    for idx, item in enumerate(value):
+        if isinstance(item, bool) or not isinstance(item, int) or item <= 0:
+            raise ConfigurationError(f"'{section}.{key}[{idx}]' must be a positive integer.")
+        result.append(item)
+    return tuple(result)
+
+
+def load_training_config(
+    config_path: Path | None = None,
+    project_root: Path | None = None,
+) -> TrainingConfig:
+    """Load and validate model training and evaluation parameters from ``training.yaml``.
+
+    Parameters
+    ----------
+    config_path:
+        Optional path to ``training.yaml``. Defaults to ``<project_root>/configs/training.yaml``.
+    project_root:
+        Optional project root override. Auto-discovered from ``pyproject.toml`` if omitted.
+
+    Returns
+    -------
+    TrainingConfig
+        Validated training and evaluation configuration.
+
+    Raises
+    ------
+    ConfigurationError
+        If the configuration file is missing or contains invalid parameters.
+    """
+    root = project_root.resolve() if project_root is not None else find_project_root()
+    resolved_config_path = config_path or (root / "configs" / "training.yaml")
+    raw = load_yaml(resolved_config_path)
+
+    training_raw = _require_section(raw, "training", resolved_config_path)
+    rf_raw = _require_section(training_raw, "random_forest", resolved_config_path)
+
+    model = _require_non_empty_str(training_raw, "model", "training").lower()
+    if model not in VALID_PYTORCH_MODELS:
+        valid_models = ", ".join(sorted(VALID_PYTORCH_MODELS))
+        raise ConfigurationError(
+            f"'training.model' must be one of ({valid_models}), got '{model}'."
+        )
+
+    num_layers = _require_positive_int(training_raw, "num_layers", "training")
+    if num_layers < 2:
+        raise ConfigurationError("'training.num_layers' must be at least 2.")
+
+    dropout = _require_non_negative_float(training_raw, "dropout", "training")
+    if dropout >= 1.0:
+        raise ConfigurationError(f"'training.dropout' must be in [0.0, 1.0), got {dropout}.")
+
+    device = _require_non_empty_str(training_raw, "device", "training").lower()
+    if device not in VALID_DEVICES:
+        valid_devices = ", ".join(sorted(VALID_DEVICES))
+        raise ConfigurationError(
+            f"'training.device' must be one of ({valid_devices}), got '{device}'."
+        )
+
+    rf_settings = RandomForestBaselineSettings(
+        n_estimators=_require_positive_int(rf_raw, "n_estimators", "training.random_forest"),
+        max_depth=_require_optional_positive_int(rf_raw, "max_depth", "training.random_forest"),
+    )
+
+    logger.debug("Loaded training configuration from '%s'.", resolved_config_path)
+    return TrainingConfig(
+        experiment_name=_require_non_empty_str(training_raw, "experiment_name", "training"),
+        model=model,
+        hidden_channels=_require_positive_int(training_raw, "hidden_channels", "training"),
+        num_layers=num_layers,
+        dropout=dropout,
+        learning_rate=_require_positive_float(training_raw, "learning_rate", "training"),
+        weight_decay=_require_non_negative_float(training_raw, "weight_decay", "training"),
+        max_epochs=_require_positive_int(training_raw, "max_epochs", "training"),
+        early_stopping_patience=_require_positive_int(
+            training_raw, "early_stopping_patience", "training"
+        ),
+        device=device,
+        run_baselines=_require_bool(training_raw, "run_baselines", "training"),
+        top_k_values=_require_positive_int_list(training_raw, "top_k_values", "training"),
+        random_forest=rf_settings,
     )
