@@ -4,16 +4,20 @@ version = "0.1.0"
 description = "Structural resilience analysis of urban road networks using complex networks and Graph Neural Networks."
 requires-python = ">=3.11"
 dependencies = [
+    "folium>=1.0.0",
     "geopandas>=1.2.0",
     "matplotlib>=3.11.2",
     "networkx>=3.4,<4",
     "numpy>=2.4.6",
     "osmnx>=2,<3",
     "pandas>=3.1.1",
+    "plotly>=7.2.0",
     "pyyaml>=6.0.4",
     "scikit-learn>=1.9.1",
     "scipy>=1.17.1",
     "shapely>=2.2.0",
+    "streamlit>=1.67.0",
+    "streamlit-folium>=0.28.0",
     "torch>=2.5,<3",
     "torch-geometric>=2.6,<3",
 ]
