@@ -1,0 +1,28 @@
+simulation:
+  use_lcc: true
+  removal_fractions:
+    - 0.00
+    - 0.05
+    - 0.10
+    - 0.15
+    - 0.20
+    - 0.25
+    - 0.30
+  random_repetitions: 20
+  strategies:
+    - random
+    - betweenness
+    - gnn
+  ranking_type: static
+  efficiency:
+    enabled: true
+    weighted: false
+    weight_attr: length
+    normalization: original_network_size
+    exact: true
+  outputs:
+    detailed_results_filename: simulation_results.csv
+    summary_results_filename: simulation_summary.csv
+    auc_summary_filename: robustness_auc.json
+    metadata_filename: simulation_metadata.json
+    plot_filename: robustness_curves.png

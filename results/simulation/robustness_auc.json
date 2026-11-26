@@ -1,0 +1,35 @@
+{
+  "integration_method": "trapezoidal",
+  "interval": [
+    0.0,
+    0.3
+  ],
+  "interval_width": 0.3,
+  "normalization": "divided_by_interval_width",
+  "strategies": {
+    "betweenness": {
+      "auc_lcc_raw": 0.08862844196584177,
+      "auc_lcc_normalized": 0.29542813988613925,
+      "auc_efficiency_raw": 0.0036228845755739607,
+      "auc_efficiency_normalized": 0.01207628191857987,
+      "final_relative_lcc_at_q_max": 0.04670616939700244,
+      "final_efficiency_at_q_max": 0.0024138789052613684
+    },
+    "gnn": {
+      "auc_lcc_raw": 0.10956779365632625,
+      "auc_lcc_normalized": 0.3652259788544209,
+      "auc_efficiency_raw": 0.004301175245647778,
+      "auc_efficiency_normalized": 0.014337250818825928,
+      "final_relative_lcc_at_q_max": 0.07842453816660858,
+      "final_efficiency_at_q_max": 0.004074222343257793
+    },
+    "random": {
+      "auc_lcc_raw": 0.20184341233879396,
+      "auc_lcc_normalized": 0.6728113744626466,
+      "auc_efficiency_raw": 0.006669275997520872,
+      "auc_efficiency_normalized": 0.02223091999173624,
+      "final_relative_lcc_at_q_max": 0.14344719414430113,
+      "final_efficiency_at_q_max": 0.0034243051434648133
+    }
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "executed_at_utc": "2026-11-26T18:05:41.345187+00:00",
+  "study_area": "da_nang_central",
+  "source_graph": "data/processed/road_network_lcc.graphml",
+  "initial_node_count": 2869,
+  "initial_edge_count": 4156,
+  "strategies": [
+    "random",
+    "betweenness",
+    "gnn"
+  ],
+  "targeted_ranking_type": "static",
+  "removal_fractions": [
+    0.0,
+    0.05,
+    0.1,
+    0.15,
+    0.2,
+    0.25,
+    0.3
+  ],
+  "rounding_rule": "round(fraction * initial_node_count) with monotonic prefix enforcement",
+  "random_repetitions": 20,
+  "base_seed": 42,
+  "gnn_model_name": "graphsage",
+  "gnn_experiment_id": "exp07-sage-l4-h64-lr003-s42",
+  "efficiency_definition": {
+    "enabled": true,
+    "weighted": false,
+    "weight_semantics": "unweighted",
+    "exact_or_approximate": "exact",
+    "primary_normalization": "original_network_size",
+    "note": "Computed exactly via SciPy sparse shortest_path; disconnected pairs contribute 0. Both original_network_size and surviving_nodes normalizations are exported."
+  },
+  "caveat": "Structural node removal models topological fragmentation only and does not represent real-time traffic rerouting, capacity constraints, or observed congestion."
+}

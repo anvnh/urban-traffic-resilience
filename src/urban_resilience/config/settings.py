@@ -25,6 +25,8 @@ VALID_SAGE_AGGRS = frozenset({"mean", "max", "add"})
 VALID_DEVICES = frozenset({"auto", "cpu", "cuda"})
 VALID_SELECTION_METRICS = frozenset({"spearman_rho", "rmse", "mae", "r2", "precision_at_20"})
 VALID_SELECTION_MODES = frozenset({"max", "min"})
+VALID_SIMULATION_STRATEGIES = frozenset({"random", "betweenness", "gnn"})
+VALID_EFFICIENCY_NORMALIZATIONS = frozenset({"original_network_size", "surviving_nodes"})
 VALID_RANK_METRICS = frozenset(
     {
         "degree_centrality",
@@ -282,6 +284,41 @@ class ExperimentSuiteConfig:
     top_k_values: tuple[int, ...]
     random_forest: RandomForestBaselineSettings
     candidates: tuple[ExperimentCandidateConfig, ...]
+
+
+@dataclass(frozen=True)
+class SimulationEfficiencySettings:
+    """Global network efficiency computation and normalization configuration."""
+
+    enabled: bool = True
+    weighted: bool = False
+    weight_attr: str = "length"
+    normalization: str = "original_network_size"
+    exact: bool = True
+
+
+@dataclass(frozen=True)
+class SimulationOutputSettings:
+    """Output filenames for network robustness simulation artifacts."""
+
+    detailed_results_filename: str = "simulation_results.csv"
+    summary_results_filename: str = "simulation_summary.csv"
+    auc_summary_filename: str = "robustness_auc.json"
+    metadata_filename: str = "simulation_metadata.json"
+    plot_filename: str = "robustness_curves.png"
+
+
+@dataclass(frozen=True)
+class SimulationConfig:
+    """Validated network resilience simulation configuration."""
+
+    use_lcc: bool = True
+    removal_fractions: tuple[float, ...] = (0.0, 0.05, 0.10, 0.15, 0.20, 0.25, 0.30)
+    random_repetitions: int = 20
+    strategies: tuple[str, ...] = ("random", "betweenness", "gnn")
+    ranking_type: str = "static"
+    efficiency: SimulationEfficiencySettings = field(default_factory=SimulationEfficiencySettings)
+    outputs: SimulationOutputSettings = field(default_factory=SimulationOutputSettings)
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -993,4 +1030,89 @@ def load_experiment_suite_config(
             ),
         ),
         candidates=tuple(candidates),
+    )
+
+
+def load_simulation_config(
+    config_path: Path | None = None,
+    project_root: Path | None = None,
+) -> SimulationConfig:
+    """Load and validate network robustness simulation configuration."""
+    root = project_root.resolve() if project_root is not None else find_project_root()
+    resolved_path = config_path or (root / "configs" / "simulation.yaml")
+    raw = load_yaml(resolved_path)
+
+    sim_raw = _require_section(raw, "simulation", resolved_path)
+    eff_raw = _require_section(sim_raw, "efficiency", resolved_path)
+    out_raw = _require_section(sim_raw, "outputs", resolved_path)
+
+    fractions_raw = sim_raw.get("removal_fractions")
+    if not isinstance(fractions_raw, list) or not fractions_raw:
+        raise ConfigurationError("'simulation.removal_fractions' must be a non-empty list.")
+
+    fractions: list[float] = []
+    for idx, val in enumerate(fractions_raw):
+        if isinstance(val, bool) or not isinstance(val, (int, float)):
+            raise ConfigurationError(f"'simulation.removal_fractions[{idx}]' must be numeric.")
+        fval = float(val)
+        if not (0.0 <= fval <= 1.0):
+            raise ConfigurationError(
+                f"'simulation.removal_fractions[{idx}]' must be in [0.0, 1.0], got {fval}."
+            )
+        if fractions and fval <= fractions[-1]:
+            raise ConfigurationError("'simulation.removal_fractions' must be strictly increasing.")
+        fractions.append(fval)
+
+    strategies_raw = _require_non_empty_str_list(sim_raw, "strategies", "simulation")
+    strategies = tuple(s.lower() for s in strategies_raw)
+    for strategy in strategies:
+        if strategy not in VALID_SIMULATION_STRATEGIES:
+            raise ConfigurationError(
+                f"Unsupported simulation strategy '{strategy}'. Expected one of "
+                f"{sorted(VALID_SIMULATION_STRATEGIES)}."
+            )
+
+    ranking_type = _require_non_empty_str(sim_raw, "ranking_type", "simulation").lower()
+    if ranking_type != "static":
+        raise ConfigurationError(
+            f"Initial simulation supports ranking_type='static', got '{ranking_type}'."
+        )
+
+    normalization = _require_non_empty_str(
+        eff_raw, "normalization", "simulation.efficiency"
+    ).lower()
+    if normalization not in VALID_EFFICIENCY_NORMALIZATIONS:
+        raise ConfigurationError(
+            f"'simulation.efficiency.normalization' must be one of "
+            f"{sorted(VALID_EFFICIENCY_NORMALIZATIONS)}, got '{normalization}'."
+        )
+
+    return SimulationConfig(
+        use_lcc=_require_bool(sim_raw, "use_lcc", "simulation"),
+        removal_fractions=tuple(fractions),
+        random_repetitions=_require_positive_int(sim_raw, "random_repetitions", "simulation"),
+        strategies=strategies,
+        ranking_type=ranking_type,
+        efficiency=SimulationEfficiencySettings(
+            enabled=_require_bool(eff_raw, "enabled", "simulation.efficiency"),
+            weighted=_require_bool(eff_raw, "weighted", "simulation.efficiency"),
+            weight_attr=_require_non_empty_str(eff_raw, "weight_attr", "simulation.efficiency"),
+            normalization=normalization,
+            exact=_require_bool(eff_raw, "exact", "simulation.efficiency"),
+        ),
+        outputs=SimulationOutputSettings(
+            detailed_results_filename=_require_non_empty_str(
+                out_raw, "detailed_results_filename", "simulation.outputs"
+            ),
+            summary_results_filename=_require_non_empty_str(
+                out_raw, "summary_results_filename", "simulation.outputs"
+            ),
+            auc_summary_filename=_require_non_empty_str(
+                out_raw, "auc_summary_filename", "simulation.outputs"
+            ),
+            metadata_filename=_require_non_empty_str(
+                out_raw, "metadata_filename", "simulation.outputs"
+            ),
+            plot_filename=_require_non_empty_str(out_raw, "plot_filename", "simulation.outputs"),
+        ),
     )
