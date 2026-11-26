@@ -1,0 +1,23 @@
+dataset:
+  target_column: betweenness_centrality
+  include_spatial_features: true
+  scaler: standard
+  split:
+    train: 0.70
+    validation: 0.15
+    test: 0.15
+  outputs:
+    dataset_filename: gnn_dataset.pt
+    features_filename: node_features.csv
+    node_mapping_filename: node_mapping.csv
+    metadata_filename: feature_metadata.json
+
+training:
+  model: gcn
+  hidden_channels: 64
+  num_layers: 2
+  dropout: 0.2
+  learning_rate: 0.001
+  weight_decay: 0.0
+  max_epochs: 200
+  early_stopping_patience: 30

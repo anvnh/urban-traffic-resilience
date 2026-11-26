@@ -1,0 +1,53 @@
+{
+  "study_area": "da_nang_central",
+  "source_graph": "data/processed/road_network_lcc.graphml",
+  "random_seed": 42,
+  "graph_statistics": {
+    "representation": "undirected_structural_lcc",
+    "node_count": 2869,
+    "edge_count": 4156,
+    "average_degree": 2.897177,
+    "density": 0.0010101731926868906,
+    "connected_component_count": 1,
+    "largest_component_size": 2869,
+    "largest_component_ratio": 1.0,
+    "is_connected": true,
+    "average_clustering": 0.03013825955617517,
+    "transitivity": 0.0319077474249888,
+    "articulation_point_count": 395,
+    "total_edge_length_m": 349637.911,
+    "mean_edge_length_m": 84.128,
+    "average_shortest_path_length_hops": 30.669413773842738,
+    "average_shortest_path_length_weighted_m": 3584.795696408077,
+    "lcc_average_shortest_path_length_hops": 30.669413773842738,
+    "lcc_average_shortest_path_length_weighted_m": 3584.795696408077,
+    "shortest_path_restricted_to_lcc": false
+  },
+  "centrality_metadata": {
+    "node_count": 2869,
+    "betweenness_method": "exact",
+    "betweenness_sample_size": null,
+    "betweenness_seed": null,
+    "betweenness_normalized": true,
+    "distance_weight_attr": "length",
+    "distance_weight_semantics": "Edge 'length' used as shortest-path traversal distance/cost."
+  },
+  "ranking": {
+    "sort_by": "betweenness_centrality",
+    "top_k": 20
+  },
+  "community_summary": {
+    "algorithm": "louvain",
+    "community_count": 33,
+    "modularity": 0.921750711658226,
+    "resolution": 1.0,
+    "weight_semantics": "unweighted_topology"
+  },
+  "artifacts": {
+    "metrics_summary": "results/network_statistics.json",
+    "node_analysis": "results/node_analysis.csv",
+    "critical_intersections": "results/critical_intersections.csv",
+    "community_summary": "results/community_summary.json",
+    "analyzed_graph": "data/processed/road_network_analyzed.graphml"
+  }
+}

@@ -1,0 +1,27 @@
+analysis:
+  use_lcc: true
+  distance_weight_attr: length
+  compute_average_shortest_path_length: true
+  centrality:
+    degree: true
+    betweenness: true
+    betweenness_weighted: true
+    closeness: true
+    closeness_weighted: true
+    eigenvector: false
+    pagerank: false
+    articulation_points: true
+    betweenness_sample_size: null
+  community_detection:
+    algorithm: louvain
+    resolution: 1.0
+    weight_attr: null
+  ranking:
+    top_k: 20
+    sort_by: betweenness_centrality
+  outputs:
+    metrics_summary_filename: network_statistics.json
+    node_analysis_filename: node_analysis.csv
+    critical_intersections_filename: critical_intersections.csv
+    community_summary_filename: community_summary.json
+    analyzed_graph_filename: road_network_analyzed.graphml

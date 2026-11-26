@@ -18,6 +18,19 @@ logger = logging.getLogger(__name__)
 VALID_NETWORK_TYPES = frozenset({"drive", "drive_service", "walk", "bike", "all", "all_private"})
 VALID_GRAPH_FORMATS = frozenset({"graphml"})
 VALID_PARALLEL_EDGE_RULES = frozenset({"min_length", "max_length", "first"})
+VALID_COMMUNITY_ALGORITHMS = frozenset({"louvain"})
+VALID_SCALERS = frozenset({"standard", "minmax", "none"})
+VALID_RANK_METRICS = frozenset(
+    {
+        "degree_centrality",
+        "betweenness_centrality",
+        "betweenness_centrality_weighted",
+        "closeness_centrality",
+        "closeness_centrality_weighted",
+        "eigenvector_centrality",
+        "pagerank",
+    }
+)
 
 
 class ConfigurationError(ValueError):
@@ -108,6 +121,94 @@ class DataConfig:
     study_area: StudyAreaSettings
     collection: DataCollectionSettings
     preprocessing: PreprocessingSettings = field(default_factory=PreprocessingSettings)
+
+
+@dataclass(frozen=True)
+class AnalysisCentralitySettings:
+    """Centrality computation toggles and approximation parameters."""
+
+    degree: bool = True
+    betweenness: bool = True
+    betweenness_weighted: bool = True
+    closeness: bool = True
+    closeness_weighted: bool = True
+    eigenvector: bool = False
+    pagerank: bool = False
+    articulation_points: bool = True
+    betweenness_sample_size: int | None = None
+
+
+@dataclass(frozen=True)
+class AnalysisCommunitySettings:
+    """Community detection algorithm parameters."""
+
+    algorithm: str = "louvain"
+    resolution: float = 1.0
+    weight_attr: str | None = None
+
+
+@dataclass(frozen=True)
+class AnalysisRankingSettings:
+    """Critical intersection ranking settings."""
+
+    top_k: int = 20
+    sort_by: str = "betweenness_centrality"
+
+
+@dataclass(frozen=True)
+class AnalysisOutputSettings:
+    """Output artifact filenames for complex network analysis."""
+
+    metrics_summary_filename: str = "network_statistics.json"
+    node_analysis_filename: str = "node_analysis.csv"
+    critical_intersections_filename: str = "critical_intersections.csv"
+    community_summary_filename: str = "community_summary.json"
+    analyzed_graph_filename: str = "road_network_analyzed.graphml"
+
+
+@dataclass(frozen=True)
+class AnalysisConfig:
+    """Validated complex network analysis configuration."""
+
+    use_lcc: bool = True
+    distance_weight_attr: str = "length"
+    compute_average_shortest_path_length: bool = True
+    centrality: AnalysisCentralitySettings = field(default_factory=AnalysisCentralitySettings)
+    community_detection: AnalysisCommunitySettings = field(
+        default_factory=AnalysisCommunitySettings
+    )
+    ranking: AnalysisRankingSettings = field(default_factory=AnalysisRankingSettings)
+    outputs: AnalysisOutputSettings = field(default_factory=AnalysisOutputSettings)
+
+
+@dataclass(frozen=True)
+class DatasetSplitSettings:
+    """Reproducible transductive node split ratios."""
+
+    train: float = 0.70
+    validation: float = 0.15
+    test: float = 0.15
+
+
+@dataclass(frozen=True)
+class DatasetOutputSettings:
+    """Output filenames for PyTorch Geometric dataset engineering."""
+
+    dataset_filename: str = "gnn_dataset.pt"
+    features_filename: str = "node_features.csv"
+    node_mapping_filename: str = "node_mapping.csv"
+    metadata_filename: str = "feature_metadata.json"
+
+
+@dataclass(frozen=True)
+class DatasetConfig:
+    """Validated dataset engineering configuration."""
+
+    target_column: str = "betweenness_centrality"
+    include_spatial_features: bool = True
+    scaler: str = "standard"
+    split: DatasetSplitSettings = field(default_factory=DatasetSplitSettings)
+    outputs: DatasetOutputSettings = field(default_factory=DatasetOutputSettings)
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -354,3 +455,232 @@ def load_data_config(
 
     logger.debug("Loaded data configuration from '%s'.", resolved_config_path)
     return DataConfig(study_area=study_area, collection=collection, preprocessing=preprocessing)
+
+
+def _require_positive_int(mapping: Mapping[str, Any], key: str, section: str) -> int:
+    value = mapping.get(key)
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ConfigurationError(f"'{section}.{key}' must be a positive integer.")
+    return value
+
+
+def _require_optional_positive_int(
+    mapping: Mapping[str, Any], key: str, section: str
+) -> int | None:
+    value = mapping.get(key)
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        raise ConfigurationError(f"'{section}.{key}' must be null or a positive integer.")
+    return value
+
+
+def _require_positive_float(mapping: Mapping[str, Any], key: str, section: str) -> float:
+    value = mapping.get(key)
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or float(value) <= 0.0:
+        raise ConfigurationError(f"'{section}.{key}' must be a positive number.")
+    return float(value)
+
+
+def _require_optional_non_empty_str(
+    mapping: Mapping[str, Any], key: str, section: str
+) -> str | None:
+    value = mapping.get(key)
+    if value is None:
+        return None
+    if not isinstance(value, str) or not value.strip():
+        raise ConfigurationError(f"'{section}.{key}' must be null or a non-empty string.")
+    return value.strip()
+
+
+def load_analysis_config(
+    config_path: Path | None = None,
+    project_root: Path | None = None,
+) -> AnalysisConfig:
+    """Load and validate the complex network analysis configuration.
+
+    Parameters
+    ----------
+    config_path:
+        Optional path to ``analysis.yaml``. Defaults to ``<project_root>/configs/analysis.yaml``.
+    project_root:
+        Optional project root override. Auto-discovered from ``pyproject.toml`` if omitted.
+
+    Returns
+    -------
+    AnalysisConfig
+        Validated complex network analysis parameters.
+
+    Raises
+    ------
+    ConfigurationError
+        If the configuration file is missing or contains invalid parameters.
+    """
+    root = project_root.resolve() if project_root is not None else find_project_root()
+    resolved_config_path = config_path or (root / "configs" / "analysis.yaml")
+    raw = load_yaml(resolved_config_path)
+
+    analysis_raw = _require_section(raw, "analysis", resolved_config_path)
+    centrality_raw = _require_section(analysis_raw, "centrality", resolved_config_path)
+    community_raw = _require_section(analysis_raw, "community_detection", resolved_config_path)
+    ranking_raw = _require_section(analysis_raw, "ranking", resolved_config_path)
+    outputs_raw = _require_section(analysis_raw, "outputs", resolved_config_path)
+
+    centrality = AnalysisCentralitySettings(
+        degree=_require_bool(centrality_raw, "degree", "analysis.centrality"),
+        betweenness=_require_bool(centrality_raw, "betweenness", "analysis.centrality"),
+        betweenness_weighted=_require_bool(
+            centrality_raw, "betweenness_weighted", "analysis.centrality"
+        ),
+        closeness=_require_bool(centrality_raw, "closeness", "analysis.centrality"),
+        closeness_weighted=_require_bool(
+            centrality_raw, "closeness_weighted", "analysis.centrality"
+        ),
+        eigenvector=_require_bool(centrality_raw, "eigenvector", "analysis.centrality"),
+        pagerank=_require_bool(centrality_raw, "pagerank", "analysis.centrality"),
+        articulation_points=_require_bool(
+            centrality_raw, "articulation_points", "analysis.centrality"
+        ),
+        betweenness_sample_size=_require_optional_positive_int(
+            centrality_raw, "betweenness_sample_size", "analysis.centrality"
+        ),
+    )
+
+    algorithm = _require_non_empty_str(
+        community_raw, "algorithm", "analysis.community_detection"
+    ).lower()
+    if algorithm not in VALID_COMMUNITY_ALGORITHMS:
+        valid_algs = ", ".join(sorted(VALID_COMMUNITY_ALGORITHMS))
+        raise ConfigurationError(
+            f"'analysis.community_detection.algorithm' must be one of ({valid_algs}), "
+            f"got '{algorithm}'."
+        )
+
+    community_detection = AnalysisCommunitySettings(
+        algorithm=algorithm,
+        resolution=_require_positive_float(
+            community_raw, "resolution", "analysis.community_detection"
+        ),
+        weight_attr=_require_optional_non_empty_str(
+            community_raw, "weight_attr", "analysis.community_detection"
+        ),
+    )
+
+    sort_by = _require_non_empty_str(ranking_raw, "sort_by", "analysis.ranking")
+    if sort_by not in VALID_RANK_METRICS:
+        valid_metrics = ", ".join(sorted(VALID_RANK_METRICS))
+        raise ConfigurationError(
+            f"'analysis.ranking.sort_by' must be one of ({valid_metrics}), got '{sort_by}'."
+        )
+
+    ranking = AnalysisRankingSettings(
+        top_k=_require_positive_int(ranking_raw, "top_k", "analysis.ranking"),
+        sort_by=sort_by,
+    )
+
+    outputs = AnalysisOutputSettings(
+        metrics_summary_filename=_require_non_empty_str(
+            outputs_raw, "metrics_summary_filename", "analysis.outputs"
+        ),
+        node_analysis_filename=_require_non_empty_str(
+            outputs_raw, "node_analysis_filename", "analysis.outputs"
+        ),
+        critical_intersections_filename=_require_non_empty_str(
+            outputs_raw, "critical_intersections_filename", "analysis.outputs"
+        ),
+        community_summary_filename=_require_non_empty_str(
+            outputs_raw, "community_summary_filename", "analysis.outputs"
+        ),
+        analyzed_graph_filename=_require_non_empty_str(
+            outputs_raw, "analyzed_graph_filename", "analysis.outputs"
+        ),
+    )
+
+    logger.debug("Loaded analysis configuration from '%s'.", resolved_config_path)
+    return AnalysisConfig(
+        use_lcc=_require_bool(analysis_raw, "use_lcc", "analysis"),
+        distance_weight_attr=_require_non_empty_str(
+            analysis_raw, "distance_weight_attr", "analysis"
+        ),
+        compute_average_shortest_path_length=_require_bool(
+            analysis_raw, "compute_average_shortest_path_length", "analysis"
+        ),
+        centrality=centrality,
+        community_detection=community_detection,
+        ranking=ranking,
+        outputs=outputs,
+    )
+
+
+def load_dataset_config(
+    config_path: Path | None = None,
+    project_root: Path | None = None,
+) -> DatasetConfig:
+    """Load and validate dataset engineering settings from ``training.yaml``.
+
+    Parameters
+    ----------
+    config_path:
+        Optional path to ``training.yaml``. Defaults to ``<project_root>/configs/training.yaml``.
+    project_root:
+        Optional project root override. Auto-discovered from ``pyproject.toml`` if omitted.
+
+    Returns
+    -------
+    DatasetConfig
+        Validated feature engineering, split, and dataset output settings.
+
+    Raises
+    ------
+    ConfigurationError
+        If the configuration file is missing or contains invalid parameters.
+    """
+    root = project_root.resolve() if project_root is not None else find_project_root()
+    resolved_config_path = config_path or (root / "configs" / "training.yaml")
+    raw = load_yaml(resolved_config_path)
+
+    dataset_raw = _require_section(raw, "dataset", resolved_config_path)
+    split_raw = _require_section(dataset_raw, "split", resolved_config_path)
+    outputs_raw = _require_section(dataset_raw, "outputs", resolved_config_path)
+
+    target_column = _require_non_empty_str(dataset_raw, "target_column", "dataset")
+    include_spatial = _require_bool(dataset_raw, "include_spatial_features", "dataset")
+    scaler = _require_non_empty_str(dataset_raw, "scaler", "dataset").lower()
+    if scaler not in VALID_SCALERS:
+        valid_scalers = ", ".join(sorted(VALID_SCALERS))
+        raise ConfigurationError(
+            f"'dataset.scaler' must be one of ({valid_scalers}), got '{scaler}'."
+        )
+
+    train_ratio = _require_positive_float(split_raw, "train", "dataset.split")
+    val_ratio = _require_positive_float(split_raw, "validation", "dataset.split")
+    test_ratio = _require_positive_float(split_raw, "test", "dataset.split")
+    total_ratio = train_ratio + val_ratio + test_ratio
+    if abs(total_ratio - 1.0) > 1e-6:
+        raise ConfigurationError(f"'dataset.split' ratios must sum to 1.0, got {total_ratio:.6f}.")
+
+    outputs = DatasetOutputSettings(
+        dataset_filename=_require_non_empty_str(outputs_raw, "dataset_filename", "dataset.outputs"),
+        features_filename=_require_non_empty_str(
+            outputs_raw, "features_filename", "dataset.outputs"
+        ),
+        node_mapping_filename=_require_non_empty_str(
+            outputs_raw, "node_mapping_filename", "dataset.outputs"
+        ),
+        metadata_filename=_require_non_empty_str(
+            outputs_raw, "metadata_filename", "dataset.outputs"
+        ),
+    )
+
+    logger.debug("Loaded dataset configuration from '%s'.", resolved_config_path)
+    return DatasetConfig(
+        target_column=target_column,
+        include_spatial_features=include_spatial,
+        scaler=scaler,
+        split=DatasetSplitSettings(
+            train=train_ratio,
+            validation=val_ratio,
+            test=test_ratio,
+        ),
+        outputs=outputs,
+    )

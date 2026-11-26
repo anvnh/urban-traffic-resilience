@@ -1,0 +1,147 @@
+{
+  "algorithm": "louvain",
+  "representation": "undirected_structural_lcc",
+  "resolution": 1.0,
+  "seed": 42,
+  "weight_attr": null,
+  "weight_semantics": "unweighted_topology",
+  "community_count": 33,
+  "modularity": 0.921750711658226,
+  "largest_community_size": 138,
+  "smallest_community_size": 25,
+  "community_sizes": [
+    {
+      "community_id": 0,
+      "node_count": 138
+    },
+    {
+      "community_id": 1,
+      "node_count": 125
+    },
+    {
+      "community_id": 2,
+      "node_count": 121
+    },
+    {
+      "community_id": 3,
+      "node_count": 117
+    },
+    {
+      "community_id": 4,
+      "node_count": 115
+    },
+    {
+      "community_id": 5,
+      "node_count": 114
+    },
+    {
+      "community_id": 6,
+      "node_count": 113
+    },
+    {
+      "community_id": 7,
+      "node_count": 112
+    },
+    {
+      "community_id": 8,
+      "node_count": 110
+    },
+    {
+      "community_id": 9,
+      "node_count": 108
+    },
+    {
+      "community_id": 10,
+      "node_count": 107
+    },
+    {
+      "community_id": 11,
+      "node_count": 101
+    },
+    {
+      "community_id": 12,
+      "node_count": 101
+    },
+    {
+      "community_id": 13,
+      "node_count": 99
+    },
+    {
+      "community_id": 14,
+      "node_count": 99
+    },
+    {
+      "community_id": 15,
+      "node_count": 97
+    },
+    {
+      "community_id": 16,
+      "node_count": 89
+    },
+    {
+      "community_id": 17,
+      "node_count": 84
+    },
+    {
+      "community_id": 18,
+      "node_count": 82
+    },
+    {
+      "community_id": 19,
+      "node_count": 76
+    },
+    {
+      "community_id": 20,
+      "node_count": 75
+    },
+    {
+      "community_id": 21,
+      "node_count": 74
+    },
+    {
+      "community_id": 22,
+      "node_count": 66
+    },
+    {
+      "community_id": 23,
+      "node_count": 62
+    },
+    {
+      "community_id": 24,
+      "node_count": 62
+    },
+    {
+      "community_id": 25,
+      "node_count": 61
+    },
+    {
+      "community_id": 26,
+      "node_count": 61
+    },
+    {
+      "community_id": 27,
+      "node_count": 60
+    },
+    {
+      "community_id": 28,
+      "node_count": 59
+    },
+    {
+      "community_id": 29,
+      "node_count": 55
+    },
+    {
+      "community_id": 30,
+      "node_count": 54
+    },
+    {
+      "community_id": 31,
+      "node_count": 47
+    },
+    {
+      "community_id": 32,
+      "node_count": 25
+    }
+  ],
+  "interpretation_note": "Topological communities reflect road network modularity only and must not be equated with administrative boundaries or real-world traffic zones."
+}
