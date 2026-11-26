@@ -1,0 +1,16 @@
+study_area:
+  name: da_nang_central
+  description: Combined urban road network of Hai Chau, Hoa Cuong, and An Hai, Da Nang, Vietnam
+  places:
+    - "Hai Chau, Da Nang, Vietnam"
+    - "Hoa Cuong, Da Nang, Vietnam"
+    - "An Hai, Da Nang, Vietnam"
+
+collection:
+  network_type: drive
+  graph_format: graphml
+  raw_filename: road_network.graphml
+  metadata_filename: road_network_metadata.json
+  simplify: true
+  retain_all: true
+  use_cache: true
