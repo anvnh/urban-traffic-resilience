@@ -65,8 +65,12 @@ class TrainingExperimentResult:
     history_path: Path
 
 
-def select_device(preferred: str = "auto") -> torch.device:
+def select_device(preferred: str | torch.device = "auto") -> torch.device:
     """Select the computation device cleanly without assuming GPU availability."""
+    if isinstance(preferred, torch.device):
+        if preferred.type == "cuda" and not torch.cuda.is_available():
+            raise TrainingError("CUDA device requested, but CUDA is not available on this host.")
+        return preferred
     normalized = preferred.strip().lower()
     if normalized == "auto":
         return torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -252,7 +256,7 @@ def load_trained_model(
     checkpoint_dir: Path,
     *,
     expected_feature_metadata: dict[str, Any] | None = None,
-    device: str = "auto",
+    device: str | torch.device = "auto",
 ) -> tuple[nn.Module, dict[str, Any], dict[str, Any], dict[str, Any]]:
     """Load a validated model checkpoint safely onto CPU or CUDA.
 
