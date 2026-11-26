@@ -11,5 +11,8 @@ paths:
   results_dir: results
   checkpoints_dir: checkpoints
 
+database:
+  path: data/urban_resilience.sqlite
+
 logging:
   level: INFO

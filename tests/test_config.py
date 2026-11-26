@@ -24,6 +24,61 @@ def test_load_default_app_config() -> None:
     assert config.logging.level == "INFO"
     assert config.paths.raw_dir == config.project_root / "data" / "raw"
     assert config.paths.checkpoints_dir == config.project_root / "checkpoints"
+    assert config.paths.database_path == config.project_root / "data" / "urban_resilience.sqlite"
+
+
+def test_load_app_config_invalid_database_raises(tmp_path: Path) -> None:
+    """Invalid database section or empty database path must raise ConfigurationError."""
+    bad_section = tmp_path / "bad_db_section.yaml"
+    bad_section.write_text(
+        "\n".join(
+            [
+                "project:",
+                "  name: test",
+                "  application_name: TestApp",
+                "  random_seed: 42",
+                "paths:",
+                "  data_dir: data",
+                "  raw_dir: data/raw",
+                "  interim_dir: data/interim",
+                "  processed_dir: data/processed",
+                "  results_dir: results",
+                "  checkpoints_dir: checkpoints",
+                "logging:",
+                "  level: INFO",
+                "database: not_a_mapping",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigurationError, match="database"):
+        load_app_config(bad_section)
+
+    empty_path = tmp_path / "empty_db_path.yaml"
+    empty_path.write_text(
+        "\n".join(
+            [
+                "project:",
+                "  name: test",
+                "  application_name: TestApp",
+                "  random_seed: 42",
+                "paths:",
+                "  data_dir: data",
+                "  raw_dir: data/raw",
+                "  interim_dir: data/interim",
+                "  processed_dir: data/processed",
+                "  results_dir: results",
+                "  checkpoints_dir: checkpoints",
+                "logging:",
+                "  level: INFO",
+                "database:",
+                "  path: ''",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(ConfigurationError, match="database.path"):
+        load_app_config(empty_path)
 
 
 def test_load_default_data_config() -> None:

@@ -63,6 +63,7 @@ class PathSettings:
     processed_dir: Path
     results_dir: Path
     checkpoints_dir: Path
+    database_path: Path | None = None
 
 
 @dataclass(frozen=True)
@@ -436,6 +437,14 @@ def load_app_config(
         random_seed=_require_non_negative_int(project_raw, "random_seed", "project"),
     )
 
+    database_raw = raw.get("database")
+    if database_raw is None:
+        db_rel = "data/urban_resilience.sqlite"
+    else:
+        if not isinstance(database_raw, Mapping):
+            raise ConfigurationError("Section 'database' in config must be a mapping.")
+        db_rel = _require_non_empty_str(database_raw, "path", "database")
+
     paths = PathSettings(
         data_dir=resolve_project_path(_require_non_empty_str(paths_raw, "data_dir", "paths"), root),
         raw_dir=resolve_project_path(_require_non_empty_str(paths_raw, "raw_dir", "paths"), root),
@@ -451,6 +460,7 @@ def load_app_config(
         checkpoints_dir=resolve_project_path(
             _require_non_empty_str(paths_raw, "checkpoints_dir", "paths"), root
         ),
+        database_path=resolve_project_path(db_rel, root),
     )
 
     log_level = _require_non_empty_str(logging_raw, "level", "logging").upper()
