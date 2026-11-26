@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 
 VALID_NETWORK_TYPES = frozenset({"drive", "drive_service", "walk", "bike", "all", "all_private"})
 VALID_GRAPH_FORMATS = frozenset({"graphml"})
+VALID_PARALLEL_EDGE_RULES = frozenset({"min_length", "max_length", "first"})
 
 
 class ConfigurationError(ValueError):
@@ -84,11 +85,29 @@ class DataCollectionSettings:
 
 
 @dataclass(frozen=True)
+class PreprocessingSettings:
+    """Graph preprocessing, projection, and export parameters."""
+
+    parallel_edge_rule: str = "min_length"
+    remove_self_loops: bool = True
+    extract_lcc: bool = True
+    projected_crs: str = "auto"
+    directed_graph_filename: str = "road_network_directed.graphml"
+    undirected_graph_filename: str = "road_network_undirected.graphml"
+    lcc_graph_filename: str = "road_network_lcc.graphml"
+    nodes_filename: str = "nodes.csv"
+    edges_filename: str = "edges.csv"
+    geopackage_filename: str = "road_network.gpkg"
+    summary_filename: str = "preprocessing_summary.json"
+
+
+@dataclass(frozen=True)
 class DataConfig:
-    """Validated data collection configuration."""
+    """Validated data collection and preprocessing configuration."""
 
     study_area: StudyAreaSettings
     collection: DataCollectionSettings
+    preprocessing: PreprocessingSettings = field(default_factory=PreprocessingSettings)
 
 
 def load_yaml(path: Path) -> dict[str, Any]:
@@ -267,14 +286,13 @@ def load_data_config(
     raw = load_yaml(resolved_config_path)
 
     study_raw = _require_section(raw, "study_area", resolved_config_path)
-    collection_raw = _require_section(raw, "collection", resolved_config_path)
-
     study_area = StudyAreaSettings(
         name=_require_non_empty_str(study_raw, "name", "study_area"),
         description=_require_non_empty_str(study_raw, "description", "study_area"),
         places=_require_non_empty_str_list(study_raw, "places", "study_area"),
     )
 
+    collection_raw = _require_section(raw, "collection", resolved_config_path)
     network_type = _require_non_empty_str(collection_raw, "network_type", "collection")
     if network_type not in VALID_NETWORK_TYPES:
         valid_types = ", ".join(sorted(VALID_NETWORK_TYPES))
@@ -299,5 +317,40 @@ def load_data_config(
         use_cache=_require_bool(collection_raw, "use_cache", "collection"),
     )
 
+    preprocessing_raw = _require_section(raw, "preprocessing", resolved_config_path)
+    parallel_edge_rule = _require_non_empty_str(
+        preprocessing_raw, "parallel_edge_rule", "preprocessing"
+    ).lower()
+    if parallel_edge_rule not in VALID_PARALLEL_EDGE_RULES:
+        valid_rules = ", ".join(sorted(VALID_PARALLEL_EDGE_RULES))
+        raise ConfigurationError(
+            f"'preprocessing.parallel_edge_rule' must be one of ({valid_rules}), "
+            f"got '{parallel_edge_rule}'."
+        )
+
+    preprocessing = PreprocessingSettings(
+        parallel_edge_rule=parallel_edge_rule,
+        remove_self_loops=_require_bool(preprocessing_raw, "remove_self_loops", "preprocessing"),
+        extract_lcc=_require_bool(preprocessing_raw, "extract_lcc", "preprocessing"),
+        projected_crs=_require_non_empty_str(preprocessing_raw, "projected_crs", "preprocessing"),
+        directed_graph_filename=_require_non_empty_str(
+            preprocessing_raw, "directed_graph_filename", "preprocessing"
+        ),
+        undirected_graph_filename=_require_non_empty_str(
+            preprocessing_raw, "undirected_graph_filename", "preprocessing"
+        ),
+        lcc_graph_filename=_require_non_empty_str(
+            preprocessing_raw, "lcc_graph_filename", "preprocessing"
+        ),
+        nodes_filename=_require_non_empty_str(preprocessing_raw, "nodes_filename", "preprocessing"),
+        edges_filename=_require_non_empty_str(preprocessing_raw, "edges_filename", "preprocessing"),
+        geopackage_filename=_require_non_empty_str(
+            preprocessing_raw, "geopackage_filename", "preprocessing"
+        ),
+        summary_filename=_require_non_empty_str(
+            preprocessing_raw, "summary_filename", "preprocessing"
+        ),
+    )
+
     logger.debug("Loaded data configuration from '%s'.", resolved_config_path)
-    return DataConfig(study_area=study_area, collection=collection)
+    return DataConfig(study_area=study_area, collection=collection, preprocessing=preprocessing)

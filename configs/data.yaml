@@ -14,3 +14,16 @@ collection:
   simplify: true
   retain_all: true
   use_cache: true
+
+preprocessing:
+  parallel_edge_rule: min_length
+  remove_self_loops: true
+  extract_lcc: true
+  projected_crs: auto
+  directed_graph_filename: road_network_directed.graphml
+  undirected_graph_filename: road_network_undirected.graphml
+  lcc_graph_filename: road_network_lcc.graphml
+  nodes_filename: nodes.csv
+  edges_filename: edges.csv
+  geopackage_filename: road_network.gpkg
+  summary_filename: preprocessing_summary.json

@@ -1,0 +1,70 @@
+{
+  "study_area": "da_nang_central",
+  "source_graphml": "data/raw/road_network.graphml",
+  "coordinate_systems": {
+    "geographic_crs": "epsg:4326",
+    "projected_crs": "EPSG:32649",
+    "note": "Geographic coordinates (lon, lat) are preserved for mapping; projected metric coordinates (x_proj, y_proj) are stored in meters."
+  },
+  "preprocessing_config": {
+    "parallel_edge_rule": "min_length",
+    "remove_self_loops": true,
+    "extract_lcc": true
+  },
+  "consolidation": {
+    "directed_nodes": 3024,
+    "directed_edges": 7546,
+    "self_loops_detected": 2,
+    "self_loops_removed": 2,
+    "directed_edges_consolidated": 7544,
+    "undirected_nodes": 3024,
+    "undirected_edges": 4249,
+    "parallel_groups_collapsed": 3268,
+    "edges_missing_length": 0,
+    "edges_with_osm_geometry": 2360
+  },
+  "components": {
+    "connected_component_count": 65,
+    "lcc_node_count": 2869,
+    "lcc_edge_count": 4156,
+    "lcc_node_ratio": 0.948743,
+    "excluded_node_count": 155,
+    "excluded_edge_count": 93,
+    "largest_component_sizes": [
+      2869,
+      18,
+      14,
+      4,
+      4,
+      4,
+      4,
+      3,
+      2,
+      2
+    ]
+  },
+  "analysis_graph": {
+    "representation": "undirected_structural_lcc",
+    "node_count": 2869,
+    "edge_count": 4156
+  },
+  "missing_edge_attribute_counts": {
+    "length": 0,
+    "oneway": 1,
+    "highway": 0,
+    "name": 823,
+    "bridge": 4238,
+    "maxspeed": 3008,
+    "lanes": 2882,
+    "osmid": 0
+  },
+  "artifacts": {
+    "directed_graph": "data/interim/road_network_directed.graphml",
+    "undirected_graph": "data/interim/road_network_undirected.graphml",
+    "lcc_graph": "data/processed/road_network_lcc.graphml",
+    "nodes_csv": "data/processed/nodes.csv",
+    "edges_csv": "data/processed/edges.csv",
+    "geopackage": "data/processed/road_network.gpkg",
+    "summary": "data/processed/preprocessing_summary.json"
+  }
+}

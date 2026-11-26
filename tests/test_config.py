@@ -39,6 +39,9 @@ def test_load_default_data_config() -> None:
     assert config.collection.network_type == "drive"
     assert config.collection.graph_format == "graphml"
     assert config.collection.raw_filename == "road_network.graphml"
+    assert config.preprocessing.parallel_edge_rule == "min_length"
+    assert config.preprocessing.extract_lcc is True
+    assert config.preprocessing.projected_crs == "auto"
 
 
 def test_load_yaml_missing_file_raises(tmp_path: Path) -> None:
@@ -125,6 +128,18 @@ collection:
   simplify: true
   retain_all: true
   use_cache: true
+preprocessing:
+  parallel_edge_rule: min_length
+  remove_self_loops: true
+  extract_lcc: true
+  projected_crs: auto
+  directed_graph_filename: road_network_directed.graphml
+  undirected_graph_filename: road_network_undirected.graphml
+  lcc_graph_filename: road_network_lcc.graphml
+  nodes_filename: nodes.csv
+  edges_filename: edges.csv
+  geopackage_filename: road_network.gpkg
+  summary_filename: preprocessing_summary.json
 """.strip(),
         encoding="utf-8",
     )
@@ -151,9 +166,59 @@ collection:
   simplify: true
   retain_all: true
   use_cache: true
+preprocessing:
+  parallel_edge_rule: min_length
+  remove_self_loops: true
+  extract_lcc: true
+  projected_crs: auto
+  directed_graph_filename: road_network_directed.graphml
+  undirected_graph_filename: road_network_undirected.graphml
+  lcc_graph_filename: road_network_lcc.graphml
+  nodes_filename: nodes.csv
+  edges_filename: edges.csv
+  geopackage_filename: road_network.gpkg
+  summary_filename: preprocessing_summary.json
 """.strip(),
         encoding="utf-8",
     )
 
     with pytest.raises(ConfigurationError, match="network_type"):
+        load_data_config(config_path=bad_config, project_root=tmp_path)
+
+
+def test_load_data_config_invalid_parallel_edge_rule_raises(tmp_path: Path) -> None:
+    """Unsupported parallel_edge_rule values must raise ConfigurationError."""
+    bad_config = tmp_path / "data.yaml"
+    bad_config.write_text(
+        """
+study_area:
+  name: test_area
+  description: Test study area
+  places:
+    - "Hai Chau, Da Nang, Vietnam"
+collection:
+  network_type: drive
+  graph_format: graphml
+  raw_filename: road_network.graphml
+  metadata_filename: road_network_metadata.json
+  simplify: true
+  retain_all: true
+  use_cache: true
+preprocessing:
+  parallel_edge_rule: average_magic
+  remove_self_loops: true
+  extract_lcc: true
+  projected_crs: auto
+  directed_graph_filename: road_network_directed.graphml
+  undirected_graph_filename: road_network_undirected.graphml
+  lcc_graph_filename: road_network_lcc.graphml
+  nodes_filename: nodes.csv
+  edges_filename: edges.csv
+  geopackage_filename: road_network.gpkg
+  summary_filename: preprocessing_summary.json
+""".strip(),
+        encoding="utf-8",
+    )
+
+    with pytest.raises(ConfigurationError, match="parallel_edge_rule"):
         load_data_config(config_path=bad_config, project_root=tmp_path)

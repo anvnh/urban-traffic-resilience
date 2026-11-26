@@ -439,7 +439,7 @@ def collect_road_network(
     retrieved_at_utc = datetime.now(UTC).isoformat()
 
     try:
-        ox.save_graphml(graph, filepath=graphml_path)
+        ox.save_graphml(graph, filepath=graphml_path, gephi=True)
         resolved_area.boundary_gdf.to_file(boundary_path, driver="GeoJSON")
         metadata = build_collection_metadata(
             graph=graph,
